@@ -1,0 +1,143 @@
+﻿@model ProyectoOYE.Models.Evento
+@{
+    ViewData["Title"] = "Mis Invitados";
+    int totalPasesAsignados = Model.Invitados.Sum(i => i.PasesOtorgados);
+    int pasesDisponibles = Model.CapacidadMaximaInvitados - totalPasesAsignados;
+}
+
+<div class="container mt-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Gestión de Invitados</h2>
+        <a asp-action="Dashboard" asp-route-token="@Model.TokenAccesoAnfitrion" class="btn btn-outline-secondary">
+            &larr; Volver al Panel
+        </a>
+    </div>
+
+    @* Alertas de validación de nuestro controlador *@
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger shadow-sm">@TempData["Error"]</div>
+    }
+    @if (TempData["Exito"] != null)
+    {
+        <div class="alert alert-success shadow-sm">@TempData["Exito"]</div>
+    }
+
+    <div class="row">
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0 py-1">Agregar Invitado</h5>
+                </div>
+                <div class="card-body">
+                    <form asp-action="AgregarInvitado" method="post">
+                        <input type="hidden" name="token" value="@Model.TokenAccesoAnfitrion" />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Nombre Completo</label>
+                            <input type="text" name="nombreCompleto" class="form-control" placeholder="Ej. Familia López" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Teléfono (WhatsApp)</label>
+                            <input type="tel" name="telefono" class="form-control" placeholder="10 dígitos" required />
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Pases a otorgar</label>
+                            <input type="number" name="pasesOtorgados" class="form-control" value="1" min="1" max="@pasesDisponibles" required />
+                            <small class="text-muted">¿Cuántas personas incluyen esta invitación?</small>
+                        </div>
+
+                        <button type="submit" class="btn btn-success w-100" @(pasesDisponibles <= 0 ? "disabled" : "")>
+                            + Guardar Invitado
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <div class="card bg-light border-0 shadow-sm">
+                        <div class="card-body text-center">
+                            <h6 class="text-muted text-uppercase fw-bold">Lugares Ocupados</h6>
+                            <h3 class="text-dark mb-0">@totalPasesAsignados <span class="fs-6 text-muted">/ @Model.CapacidadMaximaInvitados</span></h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mt-3 mt-md-0">
+                    <div class="card bg-light border-0 shadow-sm">
+                        <div class="card-body text-center">
+                            <h6 class="text-muted text-uppercase fw-bold">Lugares Disponibles</h6>
+                            <h3 class="text-success mb-0">@pasesDisponibles</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Teléfono</th>
+                                    <th class="text-center">Pases</th>
+                                    <th class="text-center">Estado</th>
+                                    <th class="text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.Invitados.Any())
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center py-4 text-muted">
+                                            Aún no hay invitados en tu lista.
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    foreach (var invitado in Model.Invitados.OrderByDescending(i => i.Id))
+                                    {
+                                        <tr>
+                                            <td class="align-middle fw-bold">@invitado.NombreCompleto</td>
+                                            <td class="align-middle">@invitado.Telefono</td>
+                                            <td class="align-middle text-center">
+                                                <span class="badge bg-secondary rounded-pill fs-6">@invitado.PasesOtorgados</span>
+                                            </td>
+                                            <td class="align-middle text-center">
+                                                <span class="badge bg-warning text-dark">Pendiente</span>
+                                            </td>
+                                            <td class="align-middle text-center text-nowrap">
+                                                @{
+                                                    // Preparamos el enlace público del pase
+                                                    string urlPase = Url.Action("Ver", "Pase", new { id = invitado.QrCodeToken }, Context.Request.Scheme);
+                                                    // Preparamos el mensaje para WhatsApp (codificado para URL)
+                                                    string mensajeWa = Uri.EscapeDataString($"¡Hola! Aquí tienes tu pase digital para el evento: {Model.NombreAnfitrion}. Da clic en el enlace para ver tu código QR y tu mesa: {urlPase}");
+                                                }
+
+                                                <a href="https://api.whatsapp.com/send?text=@mensajeWa" target="_blank" class="btn btn-sm btn-success shadow-sm me-1">
+                                                    📱 Enviar Pase
+                                                </a>
+
+                                                <form asp-action="EliminarInvitado" method="post" class="d-inline" onsubmit="return confirm('¿Seguro que deseas eliminar a @invitado.NombreCompleto de tu lista?');">
+                                                    <input type="hidden" name="token" value="@Model.TokenAccesoAnfitrion" />
+                                                    <input type="hidden" name="id" value="@invitado.Id" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm">Borrar</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

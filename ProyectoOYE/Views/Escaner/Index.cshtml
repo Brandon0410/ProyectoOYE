@@ -1,0 +1,123 @@
+﻿@model ProyectoOYE.Models.Evento
+@{
+    ViewData["Title"] = "Escáner de Acceso";
+}
+
+<div class="container mt-4 mb-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0">Control de Acceso</h4>
+                <a asp-controller="Eventos" asp-action="Index" class="btn btn-sm btn-outline-secondary">Volver</a>
+            </div>
+
+            <div class="card shadow-sm border-0 rounded-4 overflow-hidden mb-4">
+                <div class="card-header bg-dark text-white text-center py-3">
+                    <h5 class="mb-0">@Model.NombreAnfitrion</h5>
+                    <small>Apunta la cámara al Código QR del invitado</small>
+                </div>
+
+                <div class="card-body p-0 bg-black">
+                    <div id="reader" width="100%"></div>
+                </div>
+            </div>
+
+            <div id="resultado-panel" class="card shadow border-0 rounded-4 d-none">
+                <div class="card-body text-center p-4">
+                    <div id="icono-resultado" class="mb-3"></div>
+                    <h3 id="mensaje-resultado" class="fw-bold mb-3"></h3>
+
+                    <div id="datos-invitado" class="row d-none">
+                        <div class="col-6 border-end">
+                            <span class="d-block text-muted small text-uppercase">Pases</span>
+                            <span id="pases-resultado" class="fs-2 fw-bold text-dark"></span>
+                        </div>
+                        <div class="col-6">
+                            <span class="d-block text-muted small text-uppercase">Mesa</span>
+                            <span id="mesa-resultado" class="fs-2 fw-bold text-primary"></span>
+                        </div>
+                    </div>
+
+                    <button onclick="reanudarEscaneo()" class="btn btn-secondary w-100 mt-4 py-2">Escanear Siguiente</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <script>
+        const eventoId = @Model.Id;
+        const html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: {width: 250, height: 250} }, false);
+        let escaneando = true;
+
+        // Función que se ejecuta cuando la cámara detecta un QR
+        function onScanSuccess(decodedText, decodedResult) {
+        if (!escaneando) return; // Evita escaneos múltiples del mismo código por segundo
+        escaneando = false;
+        html5QrcodeScanner.pause(); // Pausamos la cámara mientras validamos en la base de datos
+
+        // Enviamos el Token escaneado a nuestro Controlador
+        fetch('/Escaner/ProcesarAcceso', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: decodedText, eventoId: eventoId })
+        })
+        .then(response => response.json())
+        .then(data => {
+        mostrarResultado(data);
+        })
+        .catch(error => {
+        console.error('Error:', error);
+        alert("Error de conexión al validar el boleto.");
+        reanudarEscaneo();
+        });
+        }
+
+        function mostrarResultado(data) {
+        const panel = document.getElementById("resultado-panel");
+        const icono = document.getElementById("icono-resultado");
+        const mensaje = document.getElementById("mensaje-resultado");
+        const datos = document.getElementById("datos-invitado");
+
+        panel.classList.remove("d-none");
+
+        if (data.success) {
+        // ÉXITO: Boleto válido
+        panel.className = "card shadow border-0 rounded-4 border-bottom border-success border-5";
+        icono.innerHTML = "✅";
+        icono.className = "display-1";
+        mensaje.innerText = data.nombre;
+        mensaje.className = "fw-bold mb-3 text-success";
+
+        document.getElementById("pases-resultado").innerText = data.pases;
+        document.getElementById("mesa-resultado").innerText = data.mesa;
+        datos.classList.remove("d-none");
+        } else {
+        // ERROR: Boleto inválido o repetido
+        panel.className = "card shadow border-0 rounded-4 border-bottom border-danger border-5";
+        icono.innerHTML = "❌";
+        icono.className = "display-1";
+        mensaje.innerText = data.message;
+        mensaje.className = "fw-bold mb-3 text-danger fs-5";
+        datos.classList.add("d-none");
+        }
+
+        // Hacemos scroll hacia el resultado para pantallas pequeñas
+        panel.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function reanudarEscaneo() {
+        document.getElementById("resultado-panel").classList.add("d-none");
+        escaneando = true;
+        html5QrcodeScanner.resume();
+        }
+
+        // Iniciamos la cámara
+        html5QrcodeScanner.render(onScanSuccess);
+    </script>
+}

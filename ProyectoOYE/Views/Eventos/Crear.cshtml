@@ -1,0 +1,51 @@
+﻿@model ProyectoOYE.Models.Evento
+@{
+    ViewData["Title"] = "Nuevo Evento";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0 py-1">Registrar Nuevo Evento</h4>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Crear" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="NombreAnfitrion" class="form-label fw-bold">Nombre del Anfitrión o Festejado</label>
+                        <input asp-for="NombreAnfitrion" class="form-control" placeholder="Ej. Boda de Valeria y Jorge" />
+                        <span asp-validation-for="NombreAnfitrion" class="text-danger"></span>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="FechaEvento" class="form-label fw-bold">Fecha y Hora</label>
+                            @* El tipo 'datetime-local' despliega el selector de calendario y reloj nativo del navegador *@
+                            <input asp-for="FechaEvento" type="datetime-local" class="form-control" />
+                            <span asp-validation-for="FechaEvento" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="CapacidadMaximaInvitados" class="form-label fw-bold">Límite de Invitados</label>
+                            <input asp-for="CapacidadMaximaInvitados" type="number" class="form-control" placeholder="Ej. 200" />
+                            <span asp-validation-for="CapacidadMaximaInvitados" class="text-danger"></span>
+                            <small class="text-muted">Según el paquete contratado.</small>
+                        </div>
+                    </div>
+
+                    <hr class="my-4 text-muted" />
+
+                    <div class="d-flex justify-content-between">
+                        <a asp-action="Index" class="btn btn-outline-secondary px-4">Cancelar</a>
+                        <button type="submit" class="btn btn-success px-4">Guardar y Generar Enlace</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

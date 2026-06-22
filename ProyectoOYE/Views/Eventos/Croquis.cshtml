@@ -1,0 +1,241 @@
+﻿@model ProyectoOYE.Models.Evento
+@{
+    ViewData["Title"] = "Diseñador de Croquis";
+    
+    // Serializamos las mesas guardadas para enviarlas a JavaScript
+    var jsonMesas = System.Text.Json.JsonSerializer.Serialize(Model.Mesas.Select(m => new {
+        id = m.Id,
+        nombre = m.NumeroONombre,
+        capacidad = m.CapacidadAsientos,
+        left = m.PosicionX,
+        top = m.PosicionY,
+        angle = m.Angulo,
+        tipo = m.Tipo
+    }));
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 mt-3">
+    <h4>Croquis: <span class="text-primary">@Model.NombreAnfitrion</span></h4>
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary me-2">Volver</a>
+        <button id="btn-guardar" class="btn btn-success shadow-sm" onclick="guardarCroquis()">💾 Guardar Mapa</button>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-dark text-white">
+                <h6 class="mb-0">Herramientas</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold small">Capacidad de la mesa (Personas)</label>
+                    <input type="number" id="capacidad-input" class="form-control" value="10" min="1" max="50" />
+                </div>
+
+                <p class="small text-muted mb-3">Elige la forma para agregarla al mapa:</p>
+
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary text-start" onclick="agregarMesaRedonda()">
+                        ⚪ Redonda
+                    </button>
+                    <button class="btn btn-outline-success text-start" onclick="agregarMesaRectangular()">
+                        ▭ Rectangular
+                    </button>
+                    <button class="btn btn-outline-info text-start" onclick="agregarMesaMediaLuna()">
+                        🌙 Media Luna
+                    </button>
+                    <hr />
+                    <button class="btn btn-danger text-white" onclick="eliminarSeleccion()">
+                        🗑️ Eliminar Seleccionada
+                    </button>
+                    <button class="btn btn-outline-danger" onclick="borrarCroquis()">
+                        💣 Borrar Todo el Croquis
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-9">
+        <div class="card shadow border-0 overflow-hidden bg-light" style="min-height: 600px;">
+            <canvas id="lienzo" width="800" height="600"></canvas>
+        </div>
+        <small class="text-muted mt-2 d-block">Selecciona una mesa y usa los controles para acomodarla.</small>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+
+    <script>
+        const eventoId = @Model.Id;
+        const mesasDesdeBd = @Html.Raw(jsonMesas); // Recibimos las mesas guardadas
+        
+        const canvas = new fabric.Canvas('lienzo', { backgroundColor: '#f8f9fa' });
+
+        function obtenerSiguienteNumeroMesa() {
+        const objetos = canvas.getObjects();
+        const numerosOcupados = [];
+
+        // Escaneamos todas las mesas en el lienzo
+        objetos.forEach(obj => {
+        const datos = obj.get('datosMesa');
+        if (datos && datos.nombre) {
+        // Extraemos solo el número (ej. de "Mesa 3" sacamos el 3)
+        const num = parseInt(datos.nombre.replace('Mesa ', ''));
+        if (!isNaN(num)) numerosOcupados.push(num);
+        }
+        });
+
+        if (numerosOcupados.length === 0) return 1;
+
+        // Buscamos si hay algún hueco disponible (ej. si borró la mesa 2)
+        const max = Math.max(...numerosOcupados);
+        for (let i = 1; i <= max; i++) {
+        if (!numerosOcupados.includes(i)) {
+        return i; // Llenamos el hueco
+        }
+        }
+
+        // Si no hay huecos, simplemente damos el siguiente número disponible
+        return max + 1;
+        }
+
+        function obtenerCapacidad() {
+        return parseInt(document.getElementById('capacidad-input').value) || 10;
+        }
+
+        function crearGrupoMesa(figura, numero, capacidad, tipoMesaVal) {
+        const texto = new fabric.Text(`${capacidad} pax\nMesa ${numero}`, {
+        fontSize: 14, originX: 'center', originY: 'center', fill: '#fff', fontWeight: 'bold', textAlign: 'center'
+        });
+
+        const grupo = new fabric.Group([figura, texto], {
+        left: 300, // Ponle 300 para que aparezcan un poco más al centro al crearlas
+        top: 200,
+        originX: 'center', // <--- Agrega esto
+        originY: 'center', // <--- Agrega esto
+        hasControls: true,
+        lockScalingX: true,
+        lockScalingY: true,
+        borderColor: '#000',
+        cornerColor: '#dc3545',
+        cornerStyle: 'circle',
+        transparentCorners: false
+        });
+
+        // Esto oculta los cuadritos de las esquinas, dejando solo el rotador (el palito de arriba)
+        grupo.setControlsVisibility({
+        tl: false, tr: false, br: false, bl: false, ml: false, mt: false, mr: false, mb: false, mtr: true
+        });
+
+        grupo.set('datosMesa', {
+        nombre: `Mesa ${numero}`,
+        capacidad: capacidad,
+        tipo: tipoMesaVal
+        });
+
+        canvas.add(grupo);
+        canvas.setActiveObject(grupo);
+        }
+
+        function agregarMesaRedonda() {
+        const circulo = new fabric.Circle({ radius: 40, fill: '#0d6efd', originX: 'center', originY: 'center' });
+        crearGrupoMesa(circulo, obtenerSiguienteNumeroMesa(), obtenerCapacidad(), 0);
+        }
+
+        function agregarMesaRectangular() {
+        const rect = new fabric.Rect({ width: 120, height: 60, fill: '#198754', originX: 'center', originY: 'center', rx: 5, ry: 5 });
+        crearGrupoMesa(rect, obtenerSiguienteNumeroMesa(), obtenerCapacidad(), 1);
+        }
+
+        function agregarMesaMediaLuna() {
+        const mediaLuna = new fabric.Path('M -45 0 A 45 45 0 0 0 45 0 Z', { fill: '#0dcaf0', originX: 'center', originY: 'center' });
+        crearGrupoMesa(mediaLuna, obtenerSiguienteNumeroMesa(), obtenerCapacidad(), 2);
+        }
+
+        function eliminarSeleccion() {
+        const objActivo = canvas.getActiveObject();
+        if (objActivo) canvas.remove(objActivo);
+        }
+        function borrarCroquis() {
+        // Pedimos confirmación nativa del navegador por seguridad
+        if (confirm('¿Estás seguro de que deseas borrar TODAS las mesas? Tendrás que volver a presionar "Guardar Mapa" para confirmar los cambios.')) {
+
+        // Limpia todos los objetos del lienzo
+        canvas.clear();
+
+        // Al limpiar, Fabric.js a veces borra el color de fondo, así que se lo volvemos a poner
+        canvas.setBackgroundColor('#f8f9fa', canvas.renderAll.bind(canvas));
+        }
+        }
+
+        function guardarCroquis() {
+        const objetos = canvas.getObjects();
+        const mesasParaGuardar = [];
+
+        objetos.forEach(obj => {
+        const datos = obj.get('datosMesa');
+        mesasParaGuardar.push({
+        Nombre: datos.nombre,
+        Capacidad: datos.capacidad,
+        Left: obj.left,
+        Top: obj.top,
+        Angulo: obj.angle || 0, // <--- Extraemos la rotación
+        Tipo: datos.tipo
+        });
+        });
+
+        fetch('/Eventos/GuardarCroquis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventoId: eventoId, mesas: mesasParaGuardar })
+        })
+        .then(response => response.json())
+        .then(data => {
+        if (data.success) alert("✅ Mapa guardado exitosamente.");
+        });
+        }
+        mesasDesdeBd.forEach(mesa => {
+        let figura;
+
+        if (mesa.tipo === 0) {
+        figura = new fabric.Circle({ radius: 40, fill: '#0d6efd', originX: 'center', originY: 'center' });
+        } else if (mesa.tipo === 1) {
+        figura = new fabric.Rect({ width: 120, height: 60, fill: '#198754', originX: 'center', originY: 'center', rx: 5, ry: 5 });
+        } else {
+        // Usamos el mismo trazado vectorial aquí para que se vea bien al cargar
+        figura = new fabric.Path('M -45 0 A 45 45 0 0 0 45 0 Z', { fill: '#0dcaf0', originX: 'center', originY: 'center' });
+        }
+
+        const texto = new fabric.Text(`${mesa.capacidad} pax\n${mesa.nombre}`, {
+        fontSize: 14, fill: '#fff', originX: 'center', originY: 'center', fontWeight: 'bold', textAlign: 'center'
+        });
+
+        const grupo = new fabric.Group([figura, texto], {
+        left: mesa.left,
+        top: mesa.top,
+        angle: mesa.angle, // Cargamos la rotación que tenía
+        originX: 'center', // <--- Agrega esto
+        originY: 'center', // <--- Agrega esto
+        hasControls: true,
+        lockScalingX: true,
+        lockScalingY: true,
+        borderColor: '#000',
+        cornerColor: '#dc3545',
+        cornerStyle: 'circle',
+        transparentCorners: false
+        });
+
+        grupo.setControlsVisibility({ tl: false, tr: false, br: false, bl: false, ml: false, mt: false, mr: false, mb: false, mtr: true });
+        grupo.set('datosMesa', { nombre: mesa.nombre, capacidad: mesa.capacidad, tipo: mesa.tipo });
+
+        canvas.add(grupo);
+
+        // Evitamos que el contador se reinicie y empalme números (Ej. si ya tienes la Mesa 4, la nueva será la 5)
+        const num = parseInt(mesa.nombre.replace('Mesa ', ''));
+        });
+    </script>
+}

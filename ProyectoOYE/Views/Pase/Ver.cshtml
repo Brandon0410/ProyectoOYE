@@ -1,0 +1,45 @@
+﻿@model ProyectoOYE.Models.Invitado
+@{
+    ViewData["Title"] = "Tu Pase de Acceso";
+    Layout = "_Layout"; // Usamos el diseño principal
+}
+
+<div class="container mt-4 mb-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow-lg border-0 rounded-4 overflow-hidden text-center">
+                <div class="bg-primary text-white p-4">
+                    <h6 class="text-uppercase tracking-wider mb-1">Pase Oficial</h6>
+                    <h3 class="fw-bold mb-0">@Model.Evento.NombreAnfitrion</h3>
+                    <p class="mb-0 mt-2">📅 @Model.Evento.FechaEvento.ToString("dd/MM/yyyy - HH:mm") hrs</p>
+                </div>
+
+                <div class="card-body p-4 p-md-5 bg-white">
+                    <h5 class="text-muted mb-1">Invitado:</h5>
+                    <h2 class="fw-bold text-dark mb-4">@Model.NombreCompleto</h2>
+
+                    <div class="p-3 bg-light border rounded-4 d-inline-block shadow-sm mb-4">
+                        <img src="data:image/png;base64,@ViewBag.QrCodeBase64" alt="Código QR" class="img-fluid" style="max-width: 200px;" />
+                    </div>
+
+                    <div class="row text-center mb-2">
+                        <div class="col-6 border-end">
+                            <span class="d-block text-muted small text-uppercase">Pases</span>
+                            <span class="fs-4 fw-bold">@Model.PasesOtorgados</span>
+                        </div>
+                        <div class="col-6">
+                            <span class="d-block text-muted small text-uppercase">Mesa</span>
+                            <span class="fs-4 fw-bold text-primary">@(Model.MesaId.HasValue ? Model.Mesa?.NumeroONombre : "Por asignar")</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-footer bg-light border-0 py-3">
+                    <small class="text-muted">📍 @Model.Evento.Salon.Nombre - @Model.Evento.Salon.Direccion</small>
+                    <br />
+                    <small class="text-muted fw-bold">Muestra este código en la entrada</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

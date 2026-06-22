@@ -1,0 +1,81 @@
+﻿@model IEnumerable<ProyectoOYE.Models.Evento>
+@{
+    ViewData["Title"] = "Mis Eventos";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 mt-3">
+    <h2 class="fw-bold">Gestión de Eventos</h2>
+    <a asp-action="Crear" class="btn btn-success shadow-sm">
+        + Nuevo Evento
+    </a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-light text-center py-5 border shadow-sm rounded">
+        <h4 class="text-muted">Aún no tienes eventos registrados</h4>
+        <p class="text-muted mb-4">Comienza creando tu primer evento para generar el enlace de diseño de mesas para tus anfitriones.</p>
+        <a asp-action="Crear" class="btn btn-primary px-4 py-2">Crear mi primer evento</a>
+    </div>
+}
+else
+{
+    <div class="row">
+        @foreach (var item in Model)
+        {
+            <div class="col-md-6 col-lg-4 mb-4">
+                <div class="card h-100 shadow-sm border-0">
+                    <div class="card-header bg-dark text-white rounded-top">
+                        <h5 class="card-title mb-0 py-1">@item.NombreAnfitrion</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="mb-2">
+                            <strong>📅 Fecha:</strong> @item.FechaEvento.ToString("dd/MM/yyyy - HH:mm") hrs
+                        </p>
+                        <p class="mb-3">
+                            <strong>👥 Capacidad:</strong> @item.CapacidadMaximaInvitados invitados max.
+                        </p>
+
+                        <hr class="text-muted" />
+
+                        <label class="form-label small fw-bold text-primary">Enlace para tu cliente (WhatsApp):</label>
+                        <div class="input-group input-group-sm mb-2">
+                            @* Generamos la URL absoluta que el salón le mandará al anfitrión *@
+                            <input type="text" class="form-control bg-light" id="link-@item.Id" readonly
+                                   value="@Url.Action("Dashboard", "Anfitrion", new { token = item.TokenAccesoAnfitrion }, Context.Request.Scheme)" />
+
+                            <button class="btn btn-outline-secondary" type="button" onclick="copiarEnlace('link-@item.Id')">
+                                Copiar
+                            </button>
+                        </div>
+                        <small class="text-muted" style="font-size: 0.75rem;">Comparte este link para que el cliente arme sus mesas.</small>
+                    </div>
+                    <div class="card-footer bg-white border-top-0 text-end pb-3">
+                        <a asp-controller="Escaner" asp-action="Index" asp-route-id="@item.Id" class="btn btn-sm btn-dark px-3 shadow-sm">
+                            📷 Escáner de Entrada
+                        </a>
+                        <a asp-controller="Eventos" asp-action="Croquis" asp-route-id="@item.Id" class="btn btn-sm btn-primary shadow-sm">
+                            🗺️ Diseñar Croquis
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // Función sencilla en JavaScript para copiar el enlace al portapapeles
+        function copiarEnlace(inputId) {
+            var copyText = document.getElementById(inputId);
+            copyText.select();
+            copyText.setSelectionRange(0, 99999); /* Para dispositivos móviles */
+
+            navigator.clipboard.writeText(copyText.value).then(function() {
+                // Aquí puedes cambiar el alert por un Toast de Bootstrap para que se vea más elegante
+                alert("¡Enlace copiado! Listo para enviar por WhatsApp.");
+            });
+        }
+    </script>
+}

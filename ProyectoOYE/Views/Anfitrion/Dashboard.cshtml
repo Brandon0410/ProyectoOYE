@@ -1,0 +1,72 @@
+﻿@model ProyectoOYE.Models.Evento
+@{
+    // Como esta vista la ve el cliente final sin iniciar sesión, usamos el Layout base
+    ViewData["Title"] = "Panel del Anfitrión";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-10 col-lg-8">
+            <div class="card shadow border-0 rounded-4">
+                <div class="card-header bg-primary text-white p-4 rounded-top-4 text-center">
+                    <h2 class="mb-1">¡Bienvenido a tu Evento!</h2>
+                    <h4 class="fw-light mb-0">@Model.NombreAnfitrion</h4>
+                </div>
+                <div class="card-body p-4 p-md-5">
+
+                    <div class="row mb-4">
+                        <div class="col-sm-6 mb-3 mb-sm-0">
+                            <div class="p-3 bg-light rounded-3 border text-center h-100">
+                                <h6 class="text-muted text-uppercase fw-bold mb-2">Fecha del Evento</h6>
+                                <p class="fs-5 mb-0 text-dark">📅 @Model.FechaEvento.ToString("dd MMMM yyyy")</p>
+                                <small class="text-muted">@Model.FechaEvento.ToString("HH:mm") hrs</small>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 bg-light rounded-3 border text-center h-100">
+                                <h6 class="text-muted text-uppercase fw-bold mb-2">Lugar</h6>
+                                <p class="fs-5 mb-0 text-dark">📍 @Model.Salon.Nombre</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="text-muted my-4" />
+
+                    <h5 class="fw-bold mb-3">Tus Próximos Pasos</h5>
+                    <div class="list-group list-group-flush mb-4">
+                        <div class="list-group-item d-flex align-items-center p-3 border-bottom">
+                            <span class="badge bg-success rounded-pill me-3 fs-6">1</span>
+                            <div>
+                                <h6 class="mb-1 fw-bold">Lista de Invitados</h6>
+                                <small class="text-muted">Agrega los nombres de las personas que asistirán (Límite contratado: @Model.CapacidadMaximaInvitados).</small>
+                            </div>
+                        </div>
+                        <div class="list-group-item d-flex align-items-center p-3 border-bottom">
+                            <span class="badge bg-secondary rounded-pill me-3 fs-6">2</span>
+                            <div>
+                                <h6 class="mb-1 fw-bold">
+                                    <a asp-action="AsignarMesas" asp-route-token="@Model.TokenAccesoAnfitrion" class="text-decoration-none text-dark">
+                                        Acomodo de Mesas &rarr;
+                                    </a>
+                                </h6>
+                                <small class="text-muted">Asigna los lugares una vez que el salón defina el croquis.</small>
+                            </div>
+                        </div>
+                        <div class="list-group-item d-flex align-items-center p-3">
+                            <span class="badge bg-secondary rounded-pill me-3 fs-6">3</span>
+                            <div>
+                                <h6 class="mb-1 fw-bold">Envío de Invitaciones digitales</h6>
+                                <small class="text-muted">Genera los pases QR para mandarlos por WhatsApp.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a asp-action="Invitados" asp-route-token="@Model.TokenAccesoAnfitrion" class="btn btn-primary btn-lg px-5 shadow-sm">
+                        Gestionar mis Invitados
+                    </a>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

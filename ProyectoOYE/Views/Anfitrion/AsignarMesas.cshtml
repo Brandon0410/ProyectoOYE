@@ -1,0 +1,176 @@
+﻿@model ProyectoOYE.Models.Evento
+@{
+    ViewData["Title"] = "Asignación de Mesas";
+    // Convertimos la lista de mesas a formato JSON nativo para que JavaScript pueda leerla fácilmente
+    var jsonMesas = System.Text.Json.JsonSerializer.Serialize(Model.Mesas.Select(m => new
+    {
+        id = m.Id,
+        nombre = m.NumeroONombre,
+        capacidad = m.CapacidadAsientos,
+        left = m.PosicionX,
+        top = m.PosicionY,
+        angle = m.Angulo, // <--- ¡Esto es lo que faltaba para que el anfitrión vea la rotación!
+        tipo = m.Tipo
+    }));
+}
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Acomodo de Mesas</h2>
+        <a asp-action="Dashboard" asp-route-token="@Model.TokenAccesoAnfitrion" class="btn btn-outline-secondary">
+            &larr; Volver al Panel
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-dark text-white">
+                    <h6 class="mb-0">Paso 1: Selecciona una mesa en el mapa</h6>
+                </div>
+                <div class="card-body bg-light">
+                    <div id="mesa-info" class="alert alert-info d-none mb-3 shadow-sm">
+                        <strong id="mesa-nombre-display">Mesa X</strong> seleccionada.
+                        <br /><small>Asigna invitados a esta mesa:</small>
+                    </div>
+
+                    <div class="list-group">
+                        @foreach (var invitado in Model.Invitados.OrderBy(i => i.NombreCompleto))
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-0 fw-bold">@invitado.NombreCompleto</h6>
+                                    <small class="text-muted" id="etiqueta-mesa-@invitado.Id">
+                                        @(invitado.MesaId.HasValue ? $"Asignado a: {invitado.Mesa.NumeroONombre}" : "Sin mesa asignada")
+                                    </small>
+                                </div>
+                                <button class="btn btn-sm btn-primary btn-asignar"
+                                        data-invitadoid="@invitado.Id"
+                                        onclick="asignarAmesaActual(this)" disabled>
+                                    Asignar
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card shadow border-0 overflow-hidden bg-light">
+                <canvas id="lienzo" width="800" height="600"></canvas>
+            </div>
+            <small class="text-muted mt-2 d-block">Las posiciones son definidas por el salón. Selecciona una mesa para ver sus detalles.</small>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <script>
+        const tokenAnfitrion = '@Model.TokenAccesoAnfitrion';
+        const mesasDesdeBd = @Html.Raw(jsonMesas);
+        let mesaSeleccionadaId = null;
+        let mesaSeleccionadaNombre = "";
+
+        // Inicializamos el lienzo bloqueando la selección múltiple
+        const canvas = new fabric.Canvas('lienzo', {
+        backgroundColor: '#f8f9fa',
+        selection: false
+        });
+
+        // Dibujar las mesas desde la base de datos
+        // Actualiza también el JSON de C# en la parte superior del archivo para incluir el ángulo:
+        // angle = m.Angulo
+
+        // Dibujar las mesas desde la base de datos
+        mesasDesdeBd.forEach(mesa => {
+        let figura;
+
+        // 0 = Redonda, 1 = Rectangular, 2 = Media Luna
+        if (mesa.tipo === 0) {
+        figura = new fabric.Circle({ radius: 40, fill: '#0d6efd', originX: 'center', originY: 'center' });
+        } else if (mesa.tipo === 1) {
+        figura = new fabric.Rect({ width: 120, height: 60, fill: '#198754', originX: 'center', originY: 'center', rx: 5, ry: 5 });
+        } else {
+        // ELIMINA tu línea de fabric.Circle y pega esta en su lugar:
+        figura = new fabric.Path('M -45 0 A 45 45 0 0 0 45 0 Z', { fill: '#0dcaf0', originX: 'center', originY: 'center' });
+        }
+        
+
+        const texto = new fabric.Text(`${mesa.capacidad} pax\n${mesa.nombre}`, {
+        fontSize: 14, fill: '#fff', originX: 'center', originY: 'center', fontWeight: 'bold', textAlign: 'center'
+        });
+
+        const grupo = new fabric.Group([figura, texto], {
+        left: mesa.left,
+        top: mesa.top,
+        angle: mesa.angle,
+        originX: 'center', // <--- Agrega esto
+        originY: 'center', // <--- Agrega esto
+        hasControls: false,
+        lockMovementX: true,
+        lockMovementY: true,
+        lockRotation: true,
+        hoverCursor: 'pointer'
+        });
+
+        grupo.set('idBd', mesa.id);
+        grupo.set('nombreBd', mesa.nombre);
+
+        canvas.add(grupo);
+        });
+
+        // Evento cuando el cliente selecciona una mesa
+        canvas.on('mouse:down', function(options) {
+        if (options.target) {
+        mesaSeleccionadaId = options.target.get('idBd');
+        mesaSeleccionadaNombre = options.target.get('nombreBd');
+
+        // Mostrar alerta informativa
+        document.getElementById('mesa-info').classList.remove('d-none');
+        document.getElementById('mesa-nombre-display').innerText = mesaSeleccionadaNombre;
+
+        // Habilitar todos los botones de asignar
+        document.querySelectorAll('.btn-asignar').forEach(btn => {
+        btn.removeAttribute('disabled');
+        });
+        }
+        });
+
+        // Función para enviar la asignación al servidor
+        function asignarAmesaActual(boton) {
+        if (!mesaSeleccionadaId) return;
+
+        const invitadoId = boton.getAttribute('data-invitadoid');
+
+        fetch('/Anfitrion/VincularInvitado', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+        token: tokenAnfitrion,
+        invitadoId: parseInt(invitadoId),
+        mesaId: mesaSeleccionadaId
+        })
+        })
+        .then(response => response.json())
+        .then(data => {
+        if (data.success) {
+        // Actualizamos la etiqueta de texto en vivo sin recargar la página
+        document.getElementById('etiqueta-mesa-' + invitadoId).innerText = "Asignado a: " + mesaSeleccionadaNombre;
+
+        // Efecto visual de éxito
+        boton.classList.remove('btn-primary');
+        boton.classList.add('btn-success');
+        boton.innerText = "¡Listo!";
+        setTimeout(() => {
+        boton.classList.remove('btn-success');
+        boton.classList.add('btn-primary');
+        boton.innerText = "Asignar";
+        }, 2000);
+        }
+        })
+        .catch(error => console.error("Error al asignar:", error));
+        }
+    </script>
+}
